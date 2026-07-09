@@ -1,21 +1,18 @@
+use std::sync::mpsc;
 use std::thread;
 use std::time::Duration;
 
 fn main() {
-    let num_thread = thread::spawn(|| {
-        for i in 1..=5 {
-            println!("{}", i);
-            thread::sleep(Duration::from_millis(500));
-        }
+    let (tx, rx) = mpsc::channel();
+
+    thread::spawn(move || {
+        let msg = String::from("Olá, mundo!");
+
+        thread::sleep(Duration::from_millis(1000));
+
+        tx.send(msg).unwrap();
     });
 
-    let letter_thread = thread::spawn(|| {
-        for c in 'a'..='e' {
-            println!("{}", c);
-            thread::sleep(Duration::from_millis(200));
-        }
-    });
-
-    num_thread.join().unwrap();
-    letter_thread.join().unwrap();
+    let received = rx.recv().unwrap();
+    println!("Mensagem recebida: {}", received);
 }
