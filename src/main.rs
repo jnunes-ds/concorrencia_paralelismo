@@ -1,127 +1,91 @@
-// ========== NÃO PARALELISMO ==========
+// ========== Tokio para Programação Assíncrona ==========
 
-// use std::fs::File;
-// use std::io::{Write, Result};
-// use std::thread;
-// use std::time::Duration;
+/*
+Tokio é um runtime assíncrono para Rust, projetado para facilitar a escrita de
+código não bloqueante, especialmente útil para aplicações de I/O
+como servidores web e clientes, bancos de dados e serviços de rede.
+*/
+
+///// ===== Exemplo blocante =====
+// use std::net::TcpListener;
+// use std::io::{self, Read, Write};
 //
-// #[derive(Debug)]
-// struct Cliente {
-//     id: u32,
-//     nome: String,
-// }
+// fn main() -> io::Result<()> {
+//     // Cria um ouvinte TCP que escuta a porta 8080 do localhost
+//     let listener = TcpListener::bind("127.0.0.1:8080")?;
 //
-// fn salvar_cliente_transformado(cliente: &Cliente) -> Result<()> {
-//     let arquivo_nome = format!("cliente_{}.txt", cliente.id);
-//     let mut arquivo = File::create(arquivo_nome)?;
-//     writeln!(arquivo, "ID: {}\nNome: {}", cliente.id, cliente.nome.to_uppercase())
-// }
+//     println!("Servidor rodando em 127.0.0.1:8080");
 //
-// fn main() -> Result<()> {
-//     let clientes = vec![
-//         Cliente { id: 1, nome: "João".to_string() },
-//         Cliente { id: 2, nome: "Maria".to_string() },
-//         Cliente { id: 3, nome: "Pedro".to_string() },
-//         Cliente { id: 4, nome: "Carlos".to_string() },
-//         Cliente { id: 5, nome: "Ana".to_string() },
-//         Cliente { id: 6, nome: "Lucas".to_string() },
-//         Cliente { id: 7, nome: "Mariana".to_string() },
-//         Cliente { id: 8, nome: "Paula".to_string() },
-//         Cliente { id: 9, nome: "Fernando".to_string() },
-//         Cliente { id: 10, nome: "Camila".to_string() },
-//         Cliente { id: 11, nome: "Rafael".to_string() },
-//         Cliente { id: 12, nome: "Juliana".to_string() },
-//         Cliente { id: 13, nome: "Bruno".to_string() },
-//         Cliente { id: 14, nome: "Amanda".to_string() },
-//         Cliente { id: 15, nome: "Diego".to_string() },
-//         Cliente { id: 16, nome: "Letícia".to_string() },
-//         Cliente { id: 17, nome: "Rodrigo".to_string() },
-//         Cliente { id: 18, nome: "Beatriz".to_string() },
-//         Cliente { id: 19, nome: "Thiago".to_string() },
-//         Cliente { id: 20, nome: "Carolina".to_string() },
-//         Cliente { id: 21, nome: "Gustavo".to_string() },
-//         Cliente { id: 22, nome: "Patrícia".to_string() },
-//         Cliente { id: 23, nome: "Marcelo".to_string() },
-//         Cliente { id: 24, nome: "Renata".to_string() },
-//         Cliente { id: 25, nome: "Eduardo".to_string() },
-//         Cliente { id: 26, nome: "Sílvia".to_string() },
-//         Cliente { id: 27, nome: "Felipe".to_string() },
-//         Cliente { id: 28, nome: "Vanessa".to_string() },
-//         Cliente { id: 29, nome: "Ricardo".to_string() },
-//         Cliente { id: 30, nome: "Laura".to_string() },
-//     ];
+//     // Loop para aceitar conexões e lidar com elas
+//     for stream in listener.incoming() {
+//         match stream {
+//             Ok(mut stream) => {
+//                 println!("Nova conexão estabelecida");
 //
-//     clientes.iter()
-//         .try_for_each(|cliente| {
-//             thread::sleep(Duration::from_millis(500));
-//             salvar_cliente_transformado(cliente)
-//         })?;
+//                 // Lê a mensagem do cliente
+//                 let mut buf = [0; 1024];
+//                 let bytes_read = stream.read(&mut buf)?;
+//
+//                 if bytes_read > 0 {
+//                     let mensagem = String::from_utf8_lossy(&buf[..bytes_read]);
+//                     println!("Mensagem recebida: {}", mensagem);
+//
+//                     let response = "Mensagem recebida com sucesso!\n";
+//                     stream.write_all(response.as_bytes())?;
+//                 }
+//
+//                 // Fecha conexão
+//                 println!("Conexão encerrada");
+//             },
+//             Err(e) => {
+//                 eprintln!("Erro ao lidar com a conexão: {}", e);
+//             }
+//         }
+//     }
 //
 //     Ok(())
 // }
 
-// ========== PARALELISMO ==========
+///// ===== Exemplo assíncrono =====
+use tokio::net::TcpListener;
+use tokio::io::{self, AsyncReadExt, AsyncWriteExt};
 
-use rayon::prelude::*;
-// use rayon::ThreadPoolBuilder;
-use std::fs::File;
-use std::io::{Write, Result};
-use std::thread;
-use std::time::Duration;
+#[tokio::main]
+async fn main() -> io::Result<()> {
+    // Cria um ouvinte TCP que escuta a porta 8080 do localhost
+    let listener = TcpListener::bind("127.0.0.1:8080").await?;
 
-#[derive(Debug)]
-struct Cliente {
-    id: u32,
-    nome: String,
-}
+    println!("Servidor rodando em 127.0.0.1:8080");
 
-fn salvar_cliente_transformado(cliente: &Cliente) -> Result<()> {
-    let arquivo_nome = format!("cliente_{}.txt", cliente.id);
-    let mut arquivo = File::create(arquivo_nome)?;
-    writeln!(arquivo, "ID: {}\nNome: {}", cliente.id, cliente.nome.to_uppercase())
-}
+    // Loop para aceitar conexões e lidar com elas
+    loop {
+        let (mut socket, _) = listener.accept().await?;
 
-fn main() -> Result<()> {
-    let clientes = vec![
-        Cliente { id: 1, nome: "João".to_string() },
-        Cliente { id: 2, nome: "Maria".to_string() },
-        Cliente { id: 3, nome: "Pedro".to_string() },
-        Cliente { id: 4, nome: "Carlos".to_string() },
-        Cliente { id: 5, nome: "Ana".to_string() },
-        Cliente { id: 6, nome: "Lucas".to_string() },
-        Cliente { id: 7, nome: "Mariana".to_string() },
-        Cliente { id: 8, nome: "Paula".to_string() },
-        Cliente { id: 9, nome: "Fernando".to_string() },
-        Cliente { id: 10, nome: "Camila".to_string() },
-        Cliente { id: 11, nome: "Rafael".to_string() },
-        Cliente { id: 12, nome: "Juliana".to_string() },
-        Cliente { id: 13, nome: "Bruno".to_string() },
-        Cliente { id: 14, nome: "Amanda".to_string() },
-        Cliente { id: 15, nome: "Diego".to_string() },
-        Cliente { id: 16, nome: "Letícia".to_string() },
-        Cliente { id: 17, nome: "Rodrigo".to_string() },
-        Cliente { id: 18, nome: "Beatriz".to_string() },
-        Cliente { id: 19, nome: "Thiago".to_string() },
-        Cliente { id: 20, nome: "Carolina".to_string() },
-        Cliente { id: 21, nome: "Gustavo".to_string() },
-        Cliente { id: 22, nome: "Patrícia".to_string() },
-        Cliente { id: 23, nome: "Marcelo".to_string() },
-        Cliente { id: 24, nome: "Renata".to_string() },
-        Cliente { id: 25, nome: "Eduardo".to_string() },
-        Cliente { id: 26, nome: "Sílvia".to_string() },
-        Cliente { id: 27, nome: "Felipe".to_string() },
-        Cliente { id: 28, nome: "Vanessa".to_string() },
-        Cliente { id: 29, nome: "Ricardo".to_string() },
-        Cliente { id: 30, nome: "Laura".to_string() },
-    ];
+        println!("Nova conexão aceita");
 
-    // ThreadPoolBuilder::new().num_threads(4).build_global().unwrap();
+        tokio::spawn(async move {
+            let mut buf = vec![0; 1024]; // Buffer para armazenar dados recebidos
 
-    clientes.par_iter()
-        .try_for_each(|cliente| {
-            thread::sleep(Duration::from_millis(500));
-            salvar_cliente_transformado(cliente)
-        })?;
+            // Loop para ler dados do socket e escrever de volta (ecoar)
+            loop {
+                match socket.read(&mut buf).await {
+                    Ok(n) if n == 0 => {
+                        println!("Conexão encerrada pelo cliente");
+                        return;
+                    },
+                    Ok(n) => {
+                        if socket.write_all(&buf[..n]).await.is_err() {
+                            println!("Erro ao escrever de volta ao cliente");
+                            return;
+                        }
+                    },
+                    Err(e) => {
+                        eprintln!("Erro ao ler do socket: {}", e);
+                        return;
+                    }
 
-    Ok(())
+                }
+            }
+        });
+    }
 }
